@@ -29,10 +29,13 @@ import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AvTimer
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckBox
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Card
@@ -78,6 +81,11 @@ import com.ldlywt.note.ui.page.LocalMemosState
 import com.ldlywt.note.ui.page.SortTime
 import com.ldlywt.note.ui.page.input.ChatInputDialog
 import com.ldlywt.note.ui.page.router.Screen
+import android.content.Context
+import android.content.Intent
+import androidx.core.content.FileProvider
+import com.ldlywt.note.App
+import com.ldlywt.note.utils.BackUp
 import com.ldlywt.note.utils.FirstTimeWarmDialog
 import com.ldlywt.note.utils.SettingsPreferences
 import com.ldlywt.note.utils.SharedPreferencesUtils
@@ -85,9 +93,11 @@ import com.ldlywt.note.utils.lunchMain
 import com.ldlywt.note.utils.str
 import com.moriafly.salt.ui.SaltTheme
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
@@ -107,6 +117,11 @@ fun AllNotesPage(
 
     var isGalleryMode by rememberSaveable { mutableStateOf(false) }
 
+    // 多选模式状态
+    var isSelectionMode by remember { mutableStateOf(false) }
+    var selectedNoteIds by remember { mutableStateOf(setOf<Long>()) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+
     val sortTime by SharedPreferencesUtils.sortTime.collectAsState(SortTime.UPDATE_TIME_DESC)
     var lastScrolledSortTime by rememberSaveable { mutableStateOf<SortTime?>(null) }
 
@@ -123,34 +138,96 @@ fun AllNotesPage(
         showWarnDialog = SettingsPreferences.firstLaunch.first()
     }
 
+    // 退出多选模式
+    BackHandler(enabled = isSelectionMode) {
+        isSelectionMode = false
+        selectedNoteIds = emptySet()
+    }
+
     RYScaffold(
         navController = null,
         titleContent = {
-            Row(
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                HomeTabTitle(
-                    selected = !isGalleryMode,
-                    text = "Notes",
-                    onClick = { isGalleryMode = false }
+            if (isSelectionMode) {
+                Text(
+                    text = stringResource(R.string.selected_count, selectedNoteIds.size),
+                    style = SaltTheme.textStyles.main.copy(
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = SaltTheme.colors.text
+                    )
                 )
-                HomeTabTitle(
-                    selected = isGalleryMode,
-                    text = "Gallery",
-                    onClick = { isGalleryMode = true }
-                )
+            } else {
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    HomeTabTitle(
+                        selected = !isGalleryMode,
+                        text = "Notes",
+                        onClick = { isGalleryMode = false }
+                    )
+                    HomeTabTitle(
+                        selected = isGalleryMode,
+                        text = "Gallery",
+                        onClick = { isGalleryMode = true }
+                    )
+                }
             }
         },
         actions = {
-            Toolbar(navController, dateRangeBlock = {
-                showDateRangePicker = true
-            }, onSortChanged = {
-                scrollToTop(coroutineScope, listState)
-            })
+            if (isSelectionMode) {
+                // 全选按钮
+                IconButton(onClick = {
+                    selectedNoteIds = if (selectedNoteIds.size == noteState.notes.size) {
+                        emptySet()
+                    } else {
+                        noteState.notes.map { it.note.noteId }.toSet()
+                    }
+                }) {
+                    Icon(
+                        imageVector = Icons.Rounded.CheckBox,
+                        contentDescription = R.string.select_all.str,
+                        tint = SaltTheme.colors.text
+                    )
+                }
+                // 分享按钮
+                IconButton(
+                    enabled = selectedNoteIds.isNotEmpty(),
+                    onClick = {
+                        val selected = noteState.notes.filter { it.note.noteId in selectedNoteIds }
+                        lunchMain {
+                            shareSelectedAsZip(context, selected)
+                        }
+                    }
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Share,
+                        contentDescription = R.string.share_selected.str,
+                        tint = if (selectedNoteIds.isNotEmpty()) SaltTheme.colors.highlight
+                               else SaltTheme.colors.subText
+                    )
+                }
+                // 退出多选
+                IconButton(onClick = {
+                    isSelectionMode = false
+                    selectedNoteIds = emptySet()
+                }) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = R.string.cancel_select.str,
+                        tint = SaltTheme.colors.text
+                    )
+                }
+            } else {
+                Toolbar(navController, dateRangeBlock = {
+                    showDateRangePicker = true
+                }, onSortChanged = {
+                    scrollToTop(coroutineScope, listState)
+                })
+            }
         },
         floatingActionButton = {
-            if (!showInputDialog) {
+            if (!showInputDialog && !isSelectionMode) {
                 FloatingActionButton(onClick = {
                     hideBottomNavBar.invoke(true)
                     parentNoteForComment = null
@@ -193,13 +270,27 @@ fun AllNotesPage(
                             count = noteState.notes.size,
                             key = { noteState.notes[it].note.noteId }
                         ) { index ->
+                            val noteBean = noteState.notes[index]
                             NoteCard(
-                                noteShowBean = noteState.notes[index],
+                                noteShowBean = noteBean,
                                 navHostController = navController,
                                 onCommentClick = {
                                     parentNoteForComment = it
                                     hideBottomNavBar.invoke(true)
                                     showInputDialog = true
+                                },
+                                isSelectionMode = isSelectionMode,
+                                isSelected = noteBean.note.noteId in selectedNoteIds,
+                                onSelectToggle = {
+                                    selectedNoteIds = if (noteBean.note.noteId in selectedNoteIds) {
+                                        selectedNoteIds - noteBean.note.noteId
+                                    } else {
+                                        selectedNoteIds + noteBean.note.noteId
+                                    }
+                                },
+                                onEnterSelectionMode = {
+                                    isSelectionMode = true
+                                    selectedNoteIds = setOf(noteBean.note.noteId)
                                 }
                             )
                         }
@@ -338,6 +429,22 @@ private fun scrollToTop(
         delay(200)
         listState.scrollToItem(0)
     }
+}
+
+suspend fun shareSelectedAsZip(context: Context, notes: List<com.ldlywt.note.bean.NoteShowBean>) {
+    val fileName = "IdeaMemo_selected_${System.currentTimeMillis()}.zip"
+    val file = File(context.cacheDir, fileName)
+    val uri = FileProvider.getUriForFile(context, context.packageName + ".provider", file)
+    withContext(Dispatchers.IO) {
+        BackUp.exportMarkDownZip(notes, uri)
+    }
+    val shareUri = FileProvider.getUriForFile(context, context.packageName + ".provider", file)
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "application/zip"
+        putExtra(Intent.EXTRA_STREAM, shareUri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(Intent.createChooser(intent, context.getString(R.string.share_selected)))
 }
 
 @Composable

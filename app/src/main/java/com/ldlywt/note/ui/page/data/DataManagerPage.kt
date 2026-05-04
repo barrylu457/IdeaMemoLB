@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileUpload
+import androidx.compose.material.icons.outlined.FolderZip
 import androidx.compose.material.icons.outlined.FormatColorText
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -52,6 +53,7 @@ import com.ldlywt.note.utils.BackUp
 import com.ldlywt.note.utils.ChoseFolderContract
 import com.ldlywt.note.utils.ExportHtmlContract
 import com.ldlywt.note.utils.ExportMarkDownContract
+import com.ldlywt.note.utils.ExportMdZipContract
 import com.ldlywt.note.utils.ExportTextContract
 import com.ldlywt.note.utils.ImportHtmlZipContract
 import com.ldlywt.note.utils.SharedPreferencesUtils
@@ -155,6 +157,19 @@ fun DataManagerPage(
             }
         }
 
+    val exportMdZipLauncher =
+        rememberLauncherForActivityResult(ExportMdZipContract) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            lunchMain {
+                isLoading = true
+                withContext(Dispatchers.IO) {
+                    BackUp.exportMarkDownZip(list = noteState.notes, uri)
+                }
+                isLoading = false
+                isSuccess = true
+            }
+        }
+
     val importHtmlZipLauncher = rememberLauncherForActivityResult(ImportHtmlZipContract) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         lunchMain {
@@ -176,6 +191,9 @@ fun DataManagerPage(
         },
         SettingsBean(R.string.mk_export, Icons.Outlined.FormatColorText) {
             exportMarkDownLauncher.launch(null)
+        },
+        SettingsBean(R.string.md_zip_export, Icons.Outlined.FolderZip) {
+            exportMdZipLauncher.launch(null)
         },
         SettingsBean(R.string.html_export, Icons.Outlined.FileDownload) {
             exportHtmlLauncher.launch(null)
@@ -240,6 +258,15 @@ fun DataManagerPage(
             if (jianGuoCloudSwitchState.value) {
                 Item(text = R.string.webdav_backup.str, onClick = {
                     exportToWebdav()
+                })
+                Item(text = R.string.md_zip_export.str, onClick = {
+                    lunchMain {
+                        isLoading = true
+                        val resultStr = viewModel.exportMdZipToWebdav(context, noteState.notes)
+                        isLoading = false
+                        isSuccess = resultStr.startsWith("Success")
+                        if (!isSuccess) toast(resultStr)
+                    }
                 })
                 Item(text = R.string.webdav_restore.str, onClick = {
                     restoreForWebdav()

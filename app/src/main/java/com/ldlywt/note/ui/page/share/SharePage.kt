@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -120,12 +121,22 @@ fun SharePage(noteId: Long, navController: NavHostController) {
     RYScaffold(title = R.string.share.str, navController = navController, actions = {
         IconButton(
             onClick = {
+                noteShowBean.value?.let { bean ->
+                    shareAsMd(context, bean)
+                }
+            },
+            content = {
+                Icon(
+                    imageVector = Icons.Outlined.Description,
+                    tint = SaltTheme.colors.text,
+                    contentDescription = R.string.share_as_md.str
+                )
+            })
+        IconButton(
+            onClick = {
                 if (!imagesLoaded.value || isCapturing.value) {
-                    // 图片还在加载中或正在截图，可以显示提示或延迟截图
                     return@IconButton
                 }
-
-                // 如果bitmap为空，尝试重新生成
                 if (bitmap.value == null) {
                     captureView.value?.let { view ->
                         isCapturing.value = true
@@ -133,8 +144,6 @@ fun SharePage(noteId: Long, navController: NavHostController) {
                         isCapturing.value = false
                     }
                 }
-
-                // 再次检查bitmap是否可用
                 bitmap.value?.let {
                     shareImage(context, saveBitmapToFile(context, it))
                 }
@@ -350,4 +359,49 @@ fun shareImage(context: Context, imageUri: Uri) {
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     context.startActivity(Intent.createChooser(intent, "Share Image"))
+}
+
+fun shareAsMd(context: Context, noteShowBean: com.ldlywt.note.bean.NoteShowBean) {
+    val note = noteShowBean.note
+    val timeStr = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.ENGLISH)
+        .format(java.util.Date(note.createTime))
+    val fileSafeTime = java.text.SimpleDateFormat("yyyy-MM-dd_HHmmss", java.util.Locale.ENGLISH)
+        .format(java.util.Date(note.createTime))
+
+    val sb = StringBuilder()
+    sb.append("# $timeStr\n\n")
+    if (!note.locationInfo.isNullOrEmpty()) {
+        sb.append("📍 ${note.locationInfo}\n\n")
+    }
+    sb.append(note.content)
+    val imageAttachments = note.attachments.filter {
+        it.type == com.ldlywt.note.bean.Attachment.Type.IMAGE
+    }
+    if (imageAttachments.isNotEmpty()) {
+        sb.append("\n\n")
+        imageAttachments.forEach { attachment ->
+            val fileName = java.io.File(attachment.path).name
+            sb.append("![img](images/$fileName)\n")
+        }
+    }
+    if (noteShowBean.tagList.isNotEmpty()) {
+        sb.append("\n")
+        sb.append(noteShowBean.tagList.joinToString(" ") { "#${it.tag}" })
+        sb.append("\n")
+    }
+
+    val mdFolder = java.io.File(context.cacheDir, "shared_md")
+    if (!mdFolder.exists()) mdFolder.mkdirs()
+    val mdFile = java.io.File(mdFolder, "${fileSafeTime}.md")
+    mdFile.writeText(sb.toString(), Charsets.UTF_8)
+
+    val uri = androidx.core.content.FileProvider.getUriForFile(
+        context, context.packageName + ".provider", mdFile
+    )
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(Intent.createChooser(intent, "Share as MD"))
 }

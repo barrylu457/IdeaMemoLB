@@ -32,6 +32,12 @@
     <string name="txt_export">Export Txt</string>
     <string name="mk_export">Export MarkDown</string>
     <string name="html_export">Export HTML</string>
+    <string name="md_zip_export">Export MD ZIP</string>
+    <string name="share_as_md">Share as MD</string>
+    <string name="select_all">Select All</string>
+    <string name="cancel_select">Cancel</string>
+    <string name="share_selected">Share as MD ZIP</string>
+    <string name="selected_count">%d selected</string>
     <string name="html_import">Import WebPage</string>
     <string name="webdav_backup">Backup</string>
     <string name="webdav_restore">Restore</string>

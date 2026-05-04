@@ -4,6 +4,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,6 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -47,28 +51,43 @@ fun NoteCard(
     from: NoteCardFrom = NoteCardFrom.COMMON,
     onCommentClick: ((NoteShowBean) -> Unit)? = null,
     isCanNavigate: Boolean = true,
-    highlightText: String = ""
+    highlightText: String = "",
+    isSelectionMode: Boolean = false,
+    isSelected: Boolean = false,
+    onSelectToggle: (() -> Unit)? = null,
+    onEnterSelectionMode: (() -> Unit)? = null,
 ) {
 
     var openBottomSheet by rememberSaveable { mutableStateOf(false) }
     var isExpanded by rememberSaveable { mutableStateOf(true) }
     val note = noteShowBean.note
+
+    Box {
     Card(
-        colors = CardDefaults.cardColors(containerColor = SaltTheme.colors.subBackground),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isSelected) SaltTheme.colors.highlight.copy(alpha = 0.15f)
+                             else SaltTheme.colors.subBackground
+        ),
         modifier = Modifier
             .padding(horizontal = 16.dp, vertical = 4.dp)
             .clip(CardDefaults.shape)
             .combinedClickable(
                 enabled = isCanNavigate,
                 onClick = {
-                    if (note.parentNoteId != null) {
+                    if (isSelectionMode) {
+                        onSelectToggle?.invoke()
+                    } else if (note.parentNoteId != null) {
                         navHostController.navigate(route = Screen.CommentList(note.parentNoteId!!))
                     } else {
                         navHostController.navigate(route = Screen.MemoPreview(noteShowBean.note.noteId))
                     }
                 },
                 onLongClick = {
-                    openBottomSheet = true
+                    if (isSelectionMode) {
+                        onSelectToggle?.invoke()
+                    } else {
+                        onEnterSelectionMode?.invoke() ?: run { openBottomSheet = true }
+                    }
                 },
             ),
     ) {
@@ -141,14 +160,30 @@ fun NoteCard(
             )
         }
     }
-    ActionBottomSheet(
-        navHostController = navHostController,
-        noteShowBean = noteShowBean,
-        show = openBottomSheet,
-        onCommentClick = onCommentClick,
-        onDismissRequest = {
-            openBottomSheet = false
+        if (isSelectionMode) {
+            Checkbox(
+                checked = isSelected,
+                onCheckedChange = { onSelectToggle?.invoke() },
+                colors = CheckboxDefaults.colors(
+                    checkedColor = SaltTheme.colors.highlight
+                ),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 6.dp, end = 18.dp)
+            )
         }
-    )
+    }
+
+    if (!isSelectionMode) {
+        ActionBottomSheet(
+            navHostController = navHostController,
+            noteShowBean = noteShowBean,
+            show = openBottomSheet,
+            onCommentClick = onCommentClick,
+            onDismissRequest = {
+                openBottomSheet = false
+            }
+        )
+    }
 
 }

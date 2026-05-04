@@ -383,6 +383,61 @@ object BackUp {
         """.trimIndent()
     }
 
+    suspend fun exportMarkDownZip(list: List<NoteShowBean>, uri: Uri) = withContext(Dispatchers.IO) {
+        val context = App.instance
+        context.contentResolver.openOutputStream(uri)?.use { stream ->
+            val zipOut = ZipOutputStream(BufferedOutputStream(stream))
+            try {
+                list.forEach { noteShowBean ->
+                    val note = noteShowBean.note
+                    val timeStr = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ENGLISH)
+                        .format(Date(note.createTime))
+                    val fileSafeTime = SimpleDateFormat("yyyy-MM-dd_HHmmss", Locale.ENGLISH)
+                        .format(Date(note.createTime))
+                    val snippet = note.content.take(20).replace(Regex("[\\\\/:*?\"<>|\\r\\n]"), "_").trim()
+                    val mdFileName = "${fileSafeTime}_${snippet.ifBlank { "note" }}.md"
+
+                    val sb = StringBuilder()
+                    sb.append("# $timeStr\n\n")
+                    if (!note.locationInfo.isNullOrEmpty()) {
+                        sb.append("📍 ${note.locationInfo}\n\n")
+                    }
+                    sb.append(note.content)
+                    val imageAttachments = note.attachments.filter { it.type == Attachment.Type.IMAGE }
+                    if (imageAttachments.isNotEmpty()) {
+                        sb.append("\n\n")
+                        imageAttachments.forEach { attachment ->
+                            val fileName = File(attachment.path).name
+                            sb.append("![img](images/$fileName)\n")
+                        }
+                    }
+                    if (noteShowBean.tagList.isNotEmpty()) {
+                        sb.append("\n")
+                        sb.append(noteShowBean.tagList.joinToString(" ") { "#${it.tag}" })
+                        sb.append("\n")
+                    }
+
+                    val mdEntry = ZipEntry(mdFileName)
+                    zipOut.putNextEntry(mdEntry)
+                    zipOut.write(sb.toString().toByteArray(Charsets.UTF_8))
+                    zipOut.closeEntry()
+
+                    imageAttachments.forEach { attachment ->
+                        val file = File(attachment.path)
+                        if (file.exists()) {
+                            val imgEntry = ZipEntry("images/${file.name}")
+                            zipOut.putNextEntry(imgEntry)
+                            FileInputStream(file).use { it.copyTo(zipOut) }
+                            zipOut.closeEntry()
+                        }
+                    }
+                }
+            } finally {
+                zipOut.close()
+            }
+        }
+    }
+
     @Keep
     suspend fun importFromHtmlZip(context: Context, uri: Uri): Result<Int> =
         withContext(Dispatchers.IO) {

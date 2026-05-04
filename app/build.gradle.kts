@@ -55,7 +55,7 @@ android {
 
             //读取文件
             val sdkDir = properties.getProperty("key.file")
-            storeFile = file(sdkDir)
+            if (!sdkDir.isNullOrBlank()) storeFile = file(sdkDir)
 
             //读取字段
             val key_keyAlias = properties.getProperty("keyAlias")
@@ -91,7 +91,7 @@ android {
         debug {
             isShrinkResources = false
             isMinifyEnabled = false
-            signingConfig = signingConfigs.findByName("release")
+            // 使用默认 debug 签名，无需 release keystore
         }
 
     }

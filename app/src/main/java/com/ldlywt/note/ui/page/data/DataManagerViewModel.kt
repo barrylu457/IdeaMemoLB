@@ -58,6 +58,19 @@ class DataManagerViewModel @Inject constructor(
         resultStr
     }
 
+    suspend fun exportMdZipToWebdav(context: Context, notes: List<NoteShowBean>): String = withIO {
+        val fileName = "IdeaMemoMd_${
+            java.time.format.DateTimeFormatter.ofPattern("yyyyMMddHH")
+                .format(java.time.LocalDateTime.now())
+        }.zip"
+        val file = File(context.cacheDir, fileName)
+        val uri = FileProvider.getUriForFile(context, "com.ldlywt.note.provider", file)
+        BackUp.exportMarkDownZip(notes, uri)
+        val resultStr = syncManager.uploadFile(fileName, getAppName(), file)
+        if (resultStr.startsWith("Success")) file.delete()
+        resultStr
+    }
+
     fun generateBackupFileName(): String {
         val dateFormatter = java.time.format.DateTimeFormatter.ofPattern("yyyyMMddHH")
         val currentTime = java.time.LocalDateTime.now()

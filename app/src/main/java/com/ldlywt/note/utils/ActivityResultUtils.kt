@@ -58,6 +58,20 @@ class ExportMarkDownContract(val name: String) : ActivityResultContract<None?, U
     }
 }
 
+object ExportMdZipContract : ActivityResultContract<None?, Uri?>() {
+    override fun createIntent(context: Context, input: None?): Intent {
+        return Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/zip"
+            putExtra(Intent.EXTRA_TITLE, "IdeaMemo_notes.zip")
+        }
+    }
+
+    override fun parseResult(resultCode: Int, intent: Intent?): Uri? {
+        return if (intent != null && resultCode == Activity.RESULT_OK) intent.data else null
+    }
+}
+
 object ImportHtmlZipContract : ActivityResultContract<None?, Uri?>() {
     override fun createIntent(context: Context, input: None?): Intent {
         return Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
