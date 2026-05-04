@@ -38,6 +38,10 @@
     <string name="cancel_select">取消</string>
     <string name="share_selected">分享为 MD 压缩包</string>
     <string name="selected_count">已选 %d 条</string>
+    <string name="multi_select">多选</string>
+    <string name="delete_selected">批量删除</string>
+    <string name="delete_confirm">确定删除这条笔记？</string>
+    <string name="delete_selected_confirm">确定删除选中的 %d 条笔记？</string>
     <string name="html_import">导入(支持Flomo)</string>
     <string name="webdav_backup">备份</string>
     <string name="webdav_restore">还原</string>

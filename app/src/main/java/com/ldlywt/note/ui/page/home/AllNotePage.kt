@@ -30,10 +30,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AvTimer
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Tag
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckBox
 import androidx.compose.material.icons.rounded.Edit
@@ -78,6 +81,7 @@ import com.ldlywt.note.component.NoteCard
 import com.ldlywt.note.component.RYScaffold
 import com.ldlywt.note.state.NoteState
 import com.ldlywt.note.ui.page.LocalMemosState
+import com.ldlywt.note.ui.page.LocalMemosViewModel
 import com.ldlywt.note.ui.page.SortTime
 import com.ldlywt.note.ui.page.input.ChatInputDialog
 import com.ldlywt.note.ui.page.router.Screen
@@ -108,6 +112,7 @@ fun AllNotesPage(
     hideBottomNavBar: ((Boolean) -> Unit)
 ) {
     val noteState: NoteState = LocalMemosState.current
+    val viewModel = LocalMemosViewModel.current
     var showWarnDialog by rememberSaveable { mutableStateOf(false) }
     var showInputDialog by rememberSaveable { mutableStateOf(false) }
     var showDateRangePicker by rememberSaveable { mutableStateOf(false) }
@@ -120,6 +125,7 @@ fun AllNotesPage(
     // 多选模式状态
     var isSelectionMode by remember { mutableStateOf(false) }
     var selectedNoteIds by remember { mutableStateOf(setOf<Long>()) }
+    var showDeleteConfirmDialog by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
 
     val sortTime by SharedPreferencesUtils.sortTime.collectAsState(SortTime.UPDATE_TIME_DESC)
@@ -204,6 +210,18 @@ fun AllNotesPage(
                         imageVector = Icons.Outlined.Share,
                         contentDescription = R.string.share_selected.str,
                         tint = if (selectedNoteIds.isNotEmpty()) SaltTheme.colors.highlight
+                               else SaltTheme.colors.subText
+                    )
+                }
+                // 批量删除按钮
+                IconButton(
+                    enabled = selectedNoteIds.isNotEmpty(),
+                    onClick = { showDeleteConfirmDialog = true }
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Delete,
+                        contentDescription = R.string.delete_selected.str,
+                        tint = if (selectedNoteIds.isNotEmpty()) MaterialTheme.colorScheme.error
                                else SaltTheme.colors.subText
                     )
                 }
@@ -330,6 +348,35 @@ fun AllNotesPage(
                 showWarnDialog = false
             }
         }
+    }
+
+    if (showDeleteConfirmDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirmDialog = false },
+            title = { Text(stringResource(R.string.delete_selected)) },
+            text = { Text(stringResource(R.string.delete_selected_confirm, selectedNoteIds.size)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val toDelete = noteState.notes.filter { it.note.noteId in selectedNoteIds }
+                    lunchMain {
+                        toDelete.forEach { viewModel.deleteNote(it.note, it.tagList) }
+                    }
+                    isSelectionMode = false
+                    selectedNoteIds = emptySet()
+                    showDeleteConfirmDialog = false
+                }) {
+                    Text(
+                        text = stringResource(R.string.sure),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirmDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
     }
 
     if (showDateRangePicker) {

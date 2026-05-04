@@ -39,6 +39,7 @@ fun ActionBottomSheet(
     noteShowBean: NoteShowBean,
     show: Boolean,
     onCommentClick: ((NoteShowBean) -> Unit)? = null,
+    onEnterSelectionMode: (() -> Unit)? = null,
     onDismissRequest: () -> Unit
 ) {
 
@@ -99,6 +100,15 @@ fun ActionBottomSheet(
                             onDismissRequest()
                         }, modifier = Modifier.fillMaxWidth()) {
                             Text(text = R.string.share.str, style = SaltTheme.textStyles.paragraph)
+                        }
+                    }
+
+                    item {
+                        TextButton(onClick = {
+                            onEnterSelectionMode?.invoke()
+                            onDismissRequest()
+                        }, modifier = Modifier.fillMaxWidth()) {
+                            Text(text = R.string.multi_select.str, style = SaltTheme.textStyles.paragraph)
                         }
                     }
 

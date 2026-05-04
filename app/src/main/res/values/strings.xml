@@ -38,6 +38,10 @@
     <string name="cancel_select">Cancel</string>
     <string name="share_selected">Share as MD ZIP</string>
     <string name="selected_count">%d selected</string>
+    <string name="multi_select">Multi Select</string>
+    <string name="delete_selected">Delete Selected</string>
+    <string name="delete_confirm">Delete this note?</string>
+    <string name="delete_selected_confirm">Delete %d selected notes?</string>
     <string name="html_import">Import WebPage</string>
     <string name="webdav_backup">Backup</string>
     <string name="webdav_restore">Restore</string>

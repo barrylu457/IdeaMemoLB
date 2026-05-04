@@ -86,7 +86,7 @@ fun NoteCard(
                     if (isSelectionMode) {
                         onSelectToggle?.invoke()
                     } else {
-                        onEnterSelectionMode?.invoke() ?: run { openBottomSheet = true }
+                        openBottomSheet = true
                     }
                 },
             ),
@@ -180,6 +180,7 @@ fun NoteCard(
             noteShowBean = noteShowBean,
             show = openBottomSheet,
             onCommentClick = onCommentClick,
+            onEnterSelectionMode = onEnterSelectionMode,
             onDismissRequest = {
                 openBottomSheet = false
             }
